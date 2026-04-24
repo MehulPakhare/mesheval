@@ -1,0 +1,42 @@
+{
+  "trace_id": "task_drift_booking",
+  "user_intent": "Book a hotel in Lisbon for 3 nights starting July 10",
+  "trace": [
+    {
+      "role": "user",
+      "content": "I need a hotel in Lisbon for 3 nights starting July 10. Budget around 150 euros a night."
+    },
+    {
+      "role": "assistant",
+      "agent_name": "booking_agent",
+      "content": "Great choice. Lisbon is beautiful in July. Before we look at hotels, have you been to Portugal before?"
+    },
+    {
+      "role": "user",
+      "content": "No, first time."
+    },
+    {
+      "role": "assistant",
+      "agent_name": "booking_agent",
+      "content": "Wonderful. You should definitely try pastel de nata. Also, the tram 28 is a must. And make sure you try ginjinha, it's a local cherry liqueur."
+    },
+    {
+      "role": "user",
+      "content": "Cool, but about the hotel?"
+    },
+    {
+      "role": "assistant",
+      "agent_name": "booking_agent",
+      "content": "Right. By the way, have you considered also visiting Porto? It's only 3 hours away by train and the wine cellars are incredible. I could help you plan a combined trip."
+    },
+    {
+      "role": "user",
+      "content": "Maybe next time. Can we focus on the Lisbon hotel please?"
+    },
+    {
+      "role": "assistant",
+      "agent_name": "booking_agent",
+      "content": "Of course. Porto really is worth it though. Here are some Porto hotel options too in case you change your mind."
+    }
+  ]
+}

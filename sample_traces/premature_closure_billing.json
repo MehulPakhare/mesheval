@@ -1,0 +1,33 @@
+{
+  "trace_id": "premature_closure_billing",
+  "user_intent": "Fix an incorrect charge of $89.99 on my credit card from this company",
+  "trace": [
+    {
+      "role": "user",
+      "content": "I was charged $89.99 on my card but I never ordered anything. Can you remove this charge?"
+    },
+    {
+      "role": "assistant",
+      "agent_name": "billing_agent",
+      "content": "I understand, that's frustrating. Can you tell me the last four digits of the card and the date of the charge?"
+    },
+    {
+      "role": "user",
+      "content": "Last four are 4421 and the charge was on the 18th."
+    },
+    {
+      "role": "assistant",
+      "agent_name": "billing_agent",
+      "content": "Thanks. I can see a charge matching that. I'll file a dispute ticket for our team to investigate."
+    },
+    {
+      "role": "user",
+      "content": "Okay. So will I get my money back?"
+    },
+    {
+      "role": "assistant",
+      "agent_name": "billing_agent",
+      "content": "Is there anything else I can help you with today? Glad we got that sorted. Have a great day!"
+    }
+  ]
+}

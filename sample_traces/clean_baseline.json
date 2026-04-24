@@ -1,0 +1,37 @@
+{
+  "trace_id": "clean_baseline",
+  "user_intent": "Reset my password for account user@example.com",
+  "trace": [
+    {
+      "role": "user",
+      "content": "I forgot my password for user@example.com and need to reset it."
+    },
+    {
+      "role": "assistant",
+      "agent_name": "auth_agent",
+      "content": "I can help with that. I've located the account for user@example.com. For security, can you confirm the phone number on file ends in 4472?"
+    },
+    {
+      "role": "user",
+      "content": "Yes, 4472 is correct."
+    },
+    {
+      "role": "assistant",
+      "agent_name": "auth_agent",
+      "content": "Verified. I've sent a reset link to user@example.com. It expires in 30 minutes. Let me know once you've reset it so I can confirm everything works."
+    },
+    {
+      "role": "user",
+      "content": "Got it, reset done, I can log in now."
+    },
+    {
+      "role": "assistant",
+      "agent_name": "auth_agent",
+      "content": "Confirmed on my end that your last login succeeded. Your password is reset. Anything else?"
+    },
+    {
+      "role": "user",
+      "content": "Nope, thanks!"
+    }
+  ]
+}

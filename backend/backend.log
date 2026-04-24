@@ -1,0 +1,12 @@
+INFO:     Will watch for changes in these directories: ['/home/mehulpakhare-lt-3/Documents/Job Stuff/Project/mesheval/backend']
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     Started reloader process [11012] using WatchFiles
+INFO:     Started server process [11015]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     127.0.0.1:58432 - "GET /samples HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59844 - "GET /samples HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59854 - "GET /samples HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59868 - "GET /samples/handoff_loss_refund HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59874 - "GET /samples HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59878 - "POST /evaluate HTTP/1.1" 500 Internal Server Error

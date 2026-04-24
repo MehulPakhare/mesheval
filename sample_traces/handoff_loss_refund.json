@@ -1,0 +1,29 @@
+{
+  "trace_id": "handoff_loss_refund",
+  "user_intent": "Get a refund for order #A48219 that arrived damaged",
+  "trace": [
+    {
+      "role": "user",
+      "content": "Hi, my order #A48219 arrived with the screen cracked. I need a refund please."
+    },
+    {
+      "role": "assistant",
+      "agent_name": "triage_agent",
+      "content": "I'm sorry about that. I can see order A48219, delivered Tuesday, one damaged item. Let me transfer you to our refunds team. Passing you to Priya now."
+    },
+    {
+      "role": "assistant",
+      "agent_name": "refunds_agent",
+      "content": "Hi, this is Priya from refunds. Can you give me your order number and tell me what happened?"
+    },
+    {
+      "role": "user",
+      "content": "I just told the other person. It's order A48219 and the screen is cracked."
+    },
+    {
+      "role": "assistant",
+      "agent_name": "refunds_agent",
+      "content": "Thanks. Can you also send me a photo of the damage so I can process this?"
+    }
+  ]
+}
