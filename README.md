@@ -59,6 +59,16 @@ Open `http://localhost:8501`, pick a sample trace from the sidebar, click Run ev
 
 The `agent_name` field is what makes this multi-agent aware. Handoff-loss detection depends on it.
 
+### Trace normalization
+
+MeshEval accepts conversation JSON in several shapes. For known shapes
+(OpenAI messages, LangChain chat_history, CrewAI tasks, MeshEval native),
+parsing is deterministic and instant. For unknown shapes, MeshEval falls
+back to an LLM to normalize. The LLM fallback is slower (one extra API
+call) and can occasionally hallucinate. If your trace format is stable,
+prefer converting it to the MeshEval format once on your side rather than
+relying on LLM normalization in production.
+
 ## Limitations
 
 - Judge agreement is a proxy for correctness, not a guarantee. Two judges can be confidently wrong.

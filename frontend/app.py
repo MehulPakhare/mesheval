@@ -17,6 +17,120 @@ import streamlit as st
 
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
 
+# ---------------------------------------------------------------------------
+# Trace normalization: code-first, LLM fallback
+# ---------------------------------------------------------------------------
+
+GREETING_PATTERNS = {
+    "hi", "hey", "hello", "yo", "sup", "howdy", "hola",
+    "good morning", "good afternoon", "good evening",
+    "hi there", "hello there", "hey there",
+}
+
+
+def _looks_like_greeting(text: str) -> bool:
+    cleaned = text.strip().lower().rstrip("!.?,")
+    return len(cleaned) < 15 or cleaned in GREETING_PATTERNS
+
+
+def _extract_intent(trace: list[dict]) -> str:
+    """
+    Pick the first user turn that looks like an actual request,
+    skipping greetings and very short openers.
+    """
+    user_turns = [t for t in trace if t.get("role") == "user"]
+    for turn in user_turns:
+        content = turn.get("content", "").strip()
+        if content and not _looks_like_greeting(content):
+            return content
+    # Fallback: use first user turn even if it's a greeting
+    if user_turns:
+        return user_turns[0].get("content", "").strip()
+    return ""
+
+
+def _code_normalize(raw: Any) -> list[dict] | None:
+    """
+    Try to extract a standard turn list from common shapes.
+    Returns None if the shape is unrecognized (caller can fall back to LLM).
+    """
+    # Shape 1: MeshEval native {"user_intent": ..., "trace": [...]}
+    if isinstance(raw, dict) and "trace" in raw and isinstance(raw["trace"], list):
+        return _validate_turns(raw["trace"])
+
+    # Shape 2: OpenAI style {"messages": [...]}
+    if isinstance(raw, dict) and "messages" in raw and isinstance(raw["messages"], list):
+        return _validate_turns(raw["messages"])
+
+    # Shape 3: LangChain style {"chat_history": [...]} or similar
+    for key in ("chat_history", "history", "conversation", "turns"):
+        if isinstance(raw, dict) and key in raw and isinstance(raw[key], list):
+            return _validate_turns(raw[key])
+
+    # Shape 4: Raw list of turns
+    if isinstance(raw, list):
+        return _validate_turns(raw)
+
+    # Shape 5: CrewAI-ish {"tasks": [{"agent": ..., "output": ...}]}
+    if isinstance(raw, dict) and "tasks" in raw and isinstance(raw["tasks"], list):
+        converted = []
+        for t in raw["tasks"]:
+            if isinstance(t, dict) and "output" in t:
+                converted.append({
+                    "role": "assistant",
+                    "content": str(t["output"]),
+                    "agent_name": t.get("agent") or t.get("agent_name"),
+                })
+        return converted if converted else None
+
+    return None
+
+
+def _validate_turns(turns: list) -> list[dict] | None:
+    """
+    Ensure each turn has at minimum a role and content. Returns a cleaned
+    list or None if the data fails basic shape checks.
+    """
+    if not isinstance(turns, list) or not turns:
+        return None
+    cleaned = []
+    for t in turns:
+        if not isinstance(t, dict):
+            return None
+        role = t.get("role") or t.get("sender") or t.get("type")
+        content = t.get("content") or t.get("message") or t.get("text")
+        if not role or not content:
+            return None
+        # Normalize role names that some frameworks use
+        role = {"human": "user", "ai": "assistant", "bot": "assistant"}.get(
+            str(role).lower(), str(role).lower()
+        )
+        turn = {"role": role, "content": str(content)}
+        agent = t.get("agent_name") or t.get("agent") or t.get("name")
+        if agent:
+            turn["agent_name"] = str(agent)
+        cleaned.append(turn)
+    return cleaned
+
+
+def _llm_normalize(raw: Any) -> list[dict]:
+    """
+    Last-resort LLM normalization for unrecognized shapes.
+    Calls the backend (which has Gemini access) to normalize.
+    """
+    resp = requests.post(
+        f"{BACKEND_URL}/normalize",
+        json={"raw": raw},
+        timeout=60,
+    )
+    resp.raise_for_status()
+    result = resp.json()
+    turns = result.get("trace", [])
+    validated = _validate_turns(turns)
+    if validated is None:
+        raise ValueError("LLM normalization returned an unusable shape.")
+    return validated
+
 st.set_page_config(
     page_title="MeshEval",
     page_icon="▤",
@@ -96,6 +210,9 @@ st.markdown(
 # Sidebar - load a sample or paste your own
 # ---------------------------------------------------------------------------
 
+if "uploader_key" not in st.session_state:
+    st.session_state.uploader_key = 0
+
 with st.sidebar:
     st.markdown("### MeshEval")
     st.markdown("<span class='mesh-tag'>Multi-agent failure detector</span>",
@@ -110,8 +227,29 @@ with st.sidebar:
         samples = []
         st.error("Cannot reach backend. Is it running on port 8000?")
 
-    choice = st.selectbox("Pick a sample", ["(none)"] + samples)
+    # choice = st.selectbox("Pick a sample", ["(none)"] + samples)
+    # load_btn = st.button("Load sample", use_container_width=True)
+
+    st.markdown("**Load a sample**")
+    choice = st.selectbox(
+        "Pick a sample",
+        ["(none)"] + samples,
+        label_visibility="collapsed",
+    )
     load_btn = st.button("Load sample", use_container_width=True)
+
+    st.write("")
+    st.markdown("**Or upload your own**")
+    uploaded = st.file_uploader(
+        "Drop a conversation JSON",
+        type=["json"],
+        label_visibility="collapsed",
+        key=f"uploader_{st.session_state.uploader_key}",
+    )
+    st.caption(
+        "Handles OpenAI, LangChain, CrewAI, or MeshEval native format. "
+        "Falls back to LLM normalization if the shape is unusual."
+    )
 
     st.write("")
     st.markdown("**Backend**")
@@ -137,8 +275,51 @@ if load_btn and choice != "(none)":
         st.session_state.user_intent = data["user_intent"]
         st.session_state.trace_json = json.dumps(data["trace"], indent=2)
         st.session_state.report = None
+        st.session_state.uploader_key += 1  # clears the file uploader widget
     except requests.RequestException as e:
         st.error(f"Failed to load sample: {e}")
+
+elif uploaded is not None:
+    try:
+        raw = json.loads(uploaded.read().decode("utf-8"))
+
+        # Try deterministic normalization first
+        trace = _code_normalize(raw)
+        normalization_method = "code"
+
+        # Fall back to LLM only if code path fails
+        if trace is None:
+            with st.sidebar:
+                with st.spinner("Unrecognized shape. Asking LLM to normalize..."):
+                    trace = _llm_normalize(raw)
+            normalization_method = "llm"
+
+        intent = _extract_intent(trace)
+
+        st.session_state.user_intent = intent
+        st.session_state.trace_json = json.dumps(trace, indent=2)
+        st.session_state.report = None
+
+        method_label = (
+            "Deterministic parser." if normalization_method == "code"
+            else "LLM-assisted normalization (slower, less reliable)."
+        )
+        if intent:
+            st.sidebar.success(
+                f"Loaded {len(trace)} turns. {method_label} "
+                "Intent auto-extracted. Edit if wrong."
+            )
+        else:
+            st.sidebar.warning(
+                f"Loaded {len(trace)} turns but no user message found. "
+                "Please type an intent."
+            )
+    except json.JSONDecodeError as e:
+        st.sidebar.error(f"Not valid JSON: {e}")
+    except ValueError as e:
+        st.sidebar.error(f"{e}")
+    except Exception as e:
+        st.sidebar.error(f"Upload failed: {e}")
 
 
 # ---------------------------------------------------------------------------

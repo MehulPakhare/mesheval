@@ -95,6 +95,54 @@ def evaluate(req: EvalRequest) -> dict[str, Any]:
     report = evaluate_trace(req.trace_id, req.user_intent, turns, judge)
     return report.to_dict()
 
+@app.post("/normalize")
+def normalize(payload: dict) -> dict[str, Any]:
+    """
+    Last-resort LLM normalization when the frontend code-parser can't
+    recognize the uploaded shape. Uses Gemini (Groq would also work).
+    """
+    raw = payload.get("raw")
+    if raw is None:
+        raise HTTPException(400, "'raw' is required")
+
+    try:
+        judge = get_judge()
+    except RuntimeError as e:
+        raise HTTPException(500, str(e))
+
+    system_prompt = """You convert arbitrary chatbot conversation JSON into
+a standard format. Return ONLY valid JSON with this exact shape:
+
+{"trace": [{"role": "user"|"assistant"|"system", "content": "...", "agent_name": "..."}]}
+
+The agent_name field is optional. Include it only for assistant turns that
+clearly belong to a named agent in the source.
+Map synonyms: "human"->"user", "ai"/"bot"->"assistant".
+Preserve turn order. Do not invent content. Do not merge turns.
+Do not wrap output in markdown code fences."""
+
+    import json as _json
+    user_prompt = (
+        "Convert this to the standard format:\n\n"
+        + _json.dumps(raw)[:20000]  # hard cap to prevent token explosions
+    )
+
+    try:
+        from google.genai import types as genai_types
+        resp = judge.gemini.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=user_prompt,
+            config=genai_types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                response_mime_type="application/json",
+                temperature=0.0,
+            ),
+        )
+        parsed = _json.loads(resp.text or "{}")
+        return {"trace": parsed.get("trace", [])}
+    except Exception as e:
+        raise HTTPException(500, f"normalization failed: {e}")
+
 
 @app.get("/samples")
 def list_samples() -> dict[str, list[str]]:
